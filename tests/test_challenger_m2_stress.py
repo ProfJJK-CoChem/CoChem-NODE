@@ -46,17 +46,29 @@ def test_challenger_slurm_templater_dict_config_handling() -> None:
 
 def test_challenger_system_config_integrity_checksum() -> None:
     """
-    Empirically inspect registry_checksum in cochem_system_config.json.
-    Currently empty string "", so verify_integrity() returns False until populated.
+    Verify registry_checksum integrity validation on cochem_system_config.json
+    across valid, empty, corrupted-checksum, and tampered-payload cases.
     """
     with open(SYSTEM_CONFIG_PATH, "r", encoding="utf-8") as f:
         data = json.loads(f.read())
     cfg = CoChemConfig(**data)
     generated = cfg.generate_hash()
-    
+
     assert len(generated) == 64
-    # Note: verify_integrity() is False because registry_checksum is currently ""
-    assert cfg.verify_integrity() is False
+    assert cfg.registry_checksum == generated
+    assert cfg.verify_integrity() is True
+
+    empty_checksum_cfg = CoChemConfig(**{**data, "registry_checksum": ""})
+    assert empty_checksum_cfg.verify_integrity() is False
+
+    corrupted_hex = ("0" if generated[0] != "0" else "1") + generated[1:]
+    corrupted_cfg = CoChemConfig(**{**data, "registry_checksum": corrupted_hex})
+    assert corrupted_cfg.verify_integrity() is False
+
+    tampered_data = json.loads(json.dumps(data))
+    tampered_data["rdkit_random_seed"] = int(tampered_data.get("rdkit_random_seed") or 42) + 1
+    tampered_cfg = CoChemConfig(**tampered_data)
+    assert tampered_cfg.verify_integrity() is False
 
 
 def test_challenger_local_dispatch_file_validation(tmp_path) -> None:

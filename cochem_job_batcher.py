@@ -39,13 +39,18 @@ class Colors:
     ENDC = '\033[0m'
 
 logger = logging.getLogger("CoChem_NODE_Batcher")
-logging.basicConfig(filename='cochem_node_batcher.log', level=logging.INFO)
 
 class HPCBatcher:
-    def __init__(self, config: Any = None) -> None:
+    def __init__(
+        self,
+        config: Any = None,
+        registry_path: Optional[Path | str] = None,
+        payloads_dir: Optional[Path | str] = None,
+    ) -> None:
         self.config = config or get_current_config()
         self.templater = SlurmTemplater(config=self.config)
-        self.registry_path = Path("cochem_hpc_registry.json")
+        self.registry_path = Path(registry_path) if registry_path is not None else Path("cochem_hpc_registry.json")
+        self.payloads_dir = Path(payloads_dir) if payloads_dir is not None else Path("./HPC_Payloads")
         self.registry = self.load_registry()
         self.max_array_size = 1000 # Standard SLURM limit constraint
 
@@ -97,8 +102,8 @@ class HPCBatcher:
         generated_scripts = []
         chunks = [task_list[i:i + self.max_array_size] for i in range(0, total_tasks, self.max_array_size)]
         
-        out_dir = Path("./HPC_Payloads")
-        out_dir.mkdir(exist_ok=True)
+        out_dir = self.payloads_dir
+        out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "logs").mkdir(exist_ok=True)
         
         for idx, chunk in enumerate(chunks):
@@ -164,6 +169,7 @@ def load_candidate_geometries(search_dir: Optional[Path] = None) -> list:
 
 
 def main() -> None:
+    logging.basicConfig(filename='cochem_node_batcher.log', level=logging.INFO)
     logger.info("--- CoChem-NODE: Array Batcher ---")
     
     import argparse
