@@ -19,3 +19,7 @@ cochem_node_data/
 *.log
 *.bak.*
 .tmp_*.sh
+
+# Generated SLURM staging payloads
+HPC_Payloads/
+tests/HPC_Payloads/
